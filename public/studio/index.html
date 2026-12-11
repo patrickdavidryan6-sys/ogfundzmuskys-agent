@@ -374,9 +374,19 @@
                                 <i data-lucide="wand-2" class="w-3.5 h-3.5 text-indigo-400"></i>
                                 <span>AI Generative Edit</span>
                             </label>
-                            <span class="text-[10px] font-mono text-zinc-500">Gemini Image</span>
+                            <div class="flex items-center gap-2">
+                                <label for="image-provider-select" class="text-[10px] text-zinc-500">Provider</label>
+                                <select id="image-provider-select" class="max-w-36 bg-studio-950 border border-zinc-700 rounded-lg px-2 py-1 text-[10px] text-zinc-200 focus:outline-none focus:border-indigo-500">
+                                    <option value="gemini">Gemini</option>
+                                    <option value="openai">OpenAI</option>
+                                    <option value="replicate">Replicate</option>
+                                    <option value="stability">Stability AI</option>
+                                    <option value="fal">fal</option>
+                                </select>
+                            </div>
                         </div>
                         <textarea id="ai-edit-prompt-input" rows="3" placeholder="e.g., Turn the sky into a vibrant cyberpunk sunset with neon reflections..." class="w-full p-3 rounded-xl bg-studio-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-indigo-500 resize-none transition"></textarea>
+                        <p id="image-provider-status" class="text-[10px] text-zinc-500">Checking image providers…</p>
                         <div class="flex gap-2">
                             <button id="btn-run-ai-edit" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow-md shadow-indigo-600/20 flex items-center justify-center gap-1.5 cursor-pointer">
                                 <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
@@ -705,10 +715,10 @@
         // ---------------------------------------------------------------------
         // Gemini credentials are stored server-side in GEMINI_API_KEY.
         const TEXT_MODEL = "gemini-3-flash-preview";
-        const IMAGE_MODEL = "gemini-3.1-flash-image";
 
         const state = {
             user: null,
+            selectedImageProvider: "gemini",
             isSignUpMode: false,
             zoom: 1,
             history: [],       // Stack of DataURLs for Undo
@@ -1281,65 +1291,78 @@
             for (let attempt = 0; attempt < maxRetries; attempt++) {
                 try {
                     const res = await fetch(url, options);
-                    if (res.ok) return await res.json();
-                    if (res.status === 429 || res.status >= 500) {
-                        await new Promise(r => setTimeout(r, Math.pow(2, attempt) * 1000));
-                        continue;
-                    }
-                    throw new Error(`API HTTP ${res.status}`);
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok) return data;
+                    const error = new Error(data?.error || `API request failed (HTTP ${res.status})`);
+                    error.status = res.status;
+                    if (res.status !== 429 && res.status < 500) throw error;
+                    if (attempt === maxRetries - 1) throw error;
                 } catch (err) {
+                    if (err.status && err.status < 500) throw err;
                     if (attempt === maxRetries - 1) throw err;
-                    await new Promise(r => setTimeout(r, Math.pow(2, attempt) * 1000));
                 }
+                await new Promise(r => setTimeout(r, Math.pow(2, attempt) * 1000));
             }
         }
+
+        async function loadImageProviderStatus() {
+            const select = document.getElementById("image-provider-select");
+            const status = document.getElementById("image-provider-status");
+            const names = { gemini: "Gemini", openai: "OpenAI", replicate: "Replicate", stability: "Stability AI", fal: "fal" };
+            try {
+                const response = await fetch("/api/studio/multi-image", { cache: "no-store" });
+                if (!response.ok) throw new Error("Could not load provider status.");
+                const data = await response.json();
+                const configured = (data.providers || []).filter(item => item.configured);
+                select.innerHTML = "";
+                (data.providers || []).forEach(item => {
+                    const option = document.createElement("option");
+                    option.value = item.id;
+                    option.textContent = names[item.id] + (item.configured ? " · ready" : " · add key");
+                    option.disabled = !item.configured;
+                    select.appendChild(option);
+                });
+                if (configured.length) {
+                    const saved = configured.find(item => item.id === state.selectedImageProvider);
+                    state.selectedImageProvider = (saved || configured[0]).id;
+                    select.value = state.selectedImageProvider;
+                    select.disabled = false;
+                    status.textContent = configured.length + " provider" + (configured.length === 1 ? "" : "s") + " configured";
+                } else {
+                    select.disabled = true;
+                    status.textContent = "Add provider API keys in hosting settings";
+                }
+                select.addEventListener("change", () => { state.selectedImageProvider = select.value; });
+            } catch (error) {
+                select.disabled = true;
+                status.textContent = "Provider status unavailable";
+            }
+        }
+
+        loadImageProviderStatus();
 
         async function executeAiImageEdit(promptText, mode = "edit") {
             if (!promptText.trim()) return;
             const overlay = document.getElementById("ai-loading-overlay");
             const statusText = document.getElementById("ai-loading-status");
-            statusText.textContent = mode === "generate" ? "Generating new image with Gemini..." : "Applying AI edit to your image...";
+            const provider = state.selectedImageProvider;
+            statusText.textContent = mode === "generate" ? "Generating with " + provider + "..." : "Applying AI edit with " + provider + "...";
             overlay.classList.remove("hidden");
 
             try {
-                // Extract clean PNG base64 from current canvas
-                const currentDataUrl = canvas.toDataURL("image/png");
-                const base64Data = currentDataUrl.split(",")[1];
-
-                const parts = mode === "generate"
-                    ? [{ text: promptText }]
-                    : [
-                        { text: `Edit this image according to the following instruction while preserving main structure where appropriate: ${promptText}` },
-                        { inlineData: { mimeType: "image/png", data: base64Data } }
-                    ];
-
-                const payload = {
-                    contents: [{ role: "user", parts }],
-                    generationConfig: {
-                        responseModalities: ["TEXT", "IMAGE"]
-                    }
-                };
-
-                const url = "/api/studio/image";
-                const result = await fetchWithRetry(url, {
+                const imageDataUrl = mode === "edit" ? canvas.toDataURL("image/png") : undefined;
+                const result = await fetchWithRetry("/api/studio/multi-image", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ model: IMAGE_MODEL, payload })
+                    body: JSON.stringify({ provider, mode, prompt: promptText, imageDataUrl })
                 });
-
-                const imgPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-                if (imgPart && imgPart.inlineData?.data) {
-                    const newUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
-                    loadImageFromDataUrl(newUrl, true);
-                    showToast("AI visual transformation applied!", "success");
-                    return true;
-                } else {
-                    throw new Error("No image returned by model");
-                }
+                if (!result?.image?.data) throw new Error("The selected provider returned no image.");
+                const newUrl = `data:${result.image.mimeType || "image/png"};base64,${result.image.data}`;
+                loadImageFromDataUrl(newUrl, true);
+                showToast("Image created with " + provider + ".", "success");
+                return true;
             } catch (err) {
-                // Intelligent smart-filter fallback if API key is unconfigured in local preview
-                applySmartLocalFallback(promptText);
-                showToast("Applied smart studio color & lighting grade", "info");
+                showToast(err?.message || "Image generation failed. Check your provider setup.", "error");
                 return false;
             } finally {
                 overlay.classList.add("hidden");
