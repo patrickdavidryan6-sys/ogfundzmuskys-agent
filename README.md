@@ -40,9 +40,19 @@ The Agent_Stu image-editing studio is available at **/studio/** after deployment
 - Gemini image generation/editing and canvas-aware copilot chat through server-side API handlers
 - Optional Firebase email/password and Google authentication when Firebase runtime configuration is supplied; otherwise guest workspace mode
 
-### Required configuration
+### Image provider configuration
 
-Set `GEMINI_API_KEY` as a server-side deployment secret. Optional model overrides are `GEMINI_IMAGE_MODEL` and `GEMINI_TEXT_MODEL`. Never expose provider keys in HTML or a `NEXT_PUBLIC_*` variable.
+The image studio uses one server-side adapter endpoint and a provider selector. Configure only the providers you want to enable; the selector shows which providers have credentials configured.
+
+| Provider | Required server environment variables | Notes |
+| --- | --- | --- |
+| Gemini | `GEMINI_API_KEY` | Optional model override: `GEMINI_IMAGE_MODEL`. |
+| OpenAI | `OPENAI_API_KEY` | Optional model override: `OPENAI_IMAGE_MODEL`; generation and edits use the Images API. |
+| Replicate | `REPLICATE_API_TOKEN`, `REPLICATE_IMAGE_MODEL` | Set the model as `owner/name`. Optional image input field: `REPLICATE_IMAGE_INPUT_FIELD` (defaults to `image`). |
+| Stability AI | `STABILITY_API_KEY` | Stable Image Core text-to-image is enabled; edit support is not yet wired. |
+| fal | `FAL_KEY`, `FAL_IMAGE_MODEL` | Set the model endpoint ID, e.g. `fal-ai/flux/schnell`. Optional image input field: `FAL_IMAGE_INPUT_FIELD` (defaults to `image_url`). |
+
+Keep all provider credentials in the hosting provider's encrypted environment settings. Never expose keys in HTML or a `NEXT_PUBLIC_*` variable, and never commit them to Git.
 
 Set `STUDIO_ALLOWED_ORIGINS` to a comma-separated list only if the studio must be called from additional trusted origins. The deployment's own origin is allowed automatically.
 
