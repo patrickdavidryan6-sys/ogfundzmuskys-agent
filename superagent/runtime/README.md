@@ -78,7 +78,7 @@ Do not register a handler for arbitrary shell execution. Production integrations
 ## Tests
 
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -t . -v
 ```
 
 ## Runtime limitations
