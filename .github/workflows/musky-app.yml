@@ -8,7 +8,6 @@ on:
       - "package.json"
       - "agents-api-slack-teammate/**"
       - ".github/workflows/musky-app.yml"
-      - "agents-api-slack-teammate/**"
   pull_request:
     paths:
       - "apps/**"
