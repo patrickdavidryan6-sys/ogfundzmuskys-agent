@@ -52,13 +52,13 @@ The Electron shell loads the same local web workspace. Keep the runtime API and 
 
 ## Secure the local API (optional)
 
-Set a token before starting the runtime API:
+Set the same token in both the runtime terminal and the Next.js terminal before starting each process:
 
 ```powershell
 $env:MUSKY_AGENT_API_TOKEN = "replace-with-a-long-random-secret"
 ```
 
-The Next.js server forwards this token server-side. Do not put it in a `NEXT_PUBLIC_*` variable or browser code. The API refuses non-loopback binding unless a token is configured. A bearer token alone is not a substitute for TLS, rate limiting, or production network controls.
+Alternatively, create `apps/web/.env.local` from `apps/web/.env.example` and set the token there for Next.js. The Next.js server forwards this token server-side. Do not put it in a `NEXT_PUBLIC_*` variable or browser code. The API refuses non-loopback binding unless a token is configured. A bearer token alone is not a substitute for TLS, rate limiting, or production network controls.
 
 ## Run tests
 
