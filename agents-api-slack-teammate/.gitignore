@@ -1,0 +1,7 @@
+ .env
+.env.*
+!.env.example
+uploads/*
+!uploads/.gitkeep
+artifacts/*
+!artifacts/.gitkeep
