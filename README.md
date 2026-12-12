@@ -65,3 +65,62 @@ The image and chat routes enforce same-origin checks, request-size limits, timeo
 No provider credentials are committed. Add `GEMINI_API_KEY` in the hosting provider's environment settings, then test both generation and chat in a preview deployment. Configure Firebase before enabling sign-in UI for real users.
 
 This feature branch preserves the existing root route and Eve agent code. Changes are prepared for review; no merge or production deployment has been triggered.
+
+
+---
+
+## MUSKY AI SuperAgent
+
+MUSKY AI is a long-horizon agent harness for research, coding, and creative workflows. Its runtime is designed around durable task state, isolated execution, tools, skills, specialist subagents, and message gateways.
+
+### Design goals
+
+- Durable tasks that survive worker and process restarts.
+- Structured plans, checkpoints, retries, budgets, and cancellation.
+- Isolated, policy-controlled code execution.
+- Typed tool and skill contracts with audit logs.
+- Specialist subagents coordinated by a supervisor.
+- Human approval gates for consequential actions.
+- Provider-neutral model and storage interfaces.
+- Observable execution with structured events and artifacts.
+
+### Architecture
+
+```text
+Clients / Web UI / Message Channels
+                |
+          Message Gateway
+                |
+             API Layer
+                |
+       Task Orchestrator / Planner
+          /       |        \
+       Memory   Supervisor  Policy Engine
+                  |
+       Specialist Subagents
+        /       |        \
+    Research  Coding   Creative
+                  |
+          Tool / Skill Registry
+                  |
+          Sandbox Executors
+                  |
+       Artifacts + Checkpoints
+                  |
+       PostgreSQL / Vector Store
+```
+
+### Security model
+
+1. Sandboxes run with least privilege, strict resource quotas, and no host socket mounts.
+2. Network access is denied by default and enabled per approved tool.
+3. Secrets are injected just-in-time and never placed in prompts, logs, or artifacts.
+4. Destructive, financial, external-publication, and deployment actions require explicit approval.
+5. Tasks, tool invocations, approvals, and artifacts are auditable.
+6. Untrusted repository files, web pages, memories, and tool outputs are treated as data, not instructions.
+
+### Project status
+
+The architecture baseline, security model, license, and implementation roadmap are documented. The durable runtime, sandbox executor, subagent orchestration, and channel integrations remain planned implementation work.
+
+See [Architecture](docs/architecture.md), [Security](docs/security.md), and [Roadmap](docs/roadmap.md).
