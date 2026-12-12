@@ -4,10 +4,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const RUNTIME_URL = process.env.MUSKY_RUNTIME_URL ?? "http://127.0.0.1:8765";
+const authHeaders = process.env.MUSKY_AGENT_API_TOKEN ? { Authorization: `Bearer ${process.env.MUSKY_AGENT_API_TOKEN}` } : {};
 
 export async function GET() {
   try {
-    const response = await fetch(`${RUNTIME_URL}/api/runs`, { cache: "no-store" });
+    const response = await fetch(`${RUNTIME_URL}/api/runs`, { cache: "no-store", headers: authHeaders });
     return new NextResponse(await response.text(), {
       status: response.status,
       headers: { "content-type": "application/json", "cache-control": "no-store" }
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
     const body = await request.text();
     const response = await fetch(`${RUNTIME_URL}/api/runs`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...authHeaders },
       body,
       cache: "no-store"
     });
