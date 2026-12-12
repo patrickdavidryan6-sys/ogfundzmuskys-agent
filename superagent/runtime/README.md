@@ -11,6 +11,8 @@ A first executable foundation for long-running tasks. It uses Python 3.11+ and S
 - Explicit approval requests bound to a SHA-256 hash of the exact tool name and arguments.
 - Single-use approval consumption, expiry, rejection, and cancellation.
 - Only explicitly registered handlers can execute after approval.
+- Local HTTP API for run creation, listing, inspection, events, and cancellation.
+- Optional bearer authentication; loopback-only binding by default.
 
 **Manual autonomy is the default:** the runtime never invokes a tool simply because a model or task requested it. A human must approve the exact action, and the caller must provide the registered handler. This starter does not execute arbitrary shell commands, run model calls, or provide a production sandbox.
 
@@ -49,7 +51,7 @@ python -m musky_runtime.cli create "Example" --step "First task"
 
 The database defaults to `musky-agent.db`. Set `MUSKY_AGENT_DB` or pass `--db` to choose another path. Back up the database while the runtime is stopped.
 
-## Use from Python
+## Start the local API\n\nInstall the package, then run:\n\n```bash\nmusky-agent-api --host 127.0.0.1 --port 8765\n```\n\nThe API exposes `GET /health`, `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/events`, and `POST /api/runs/{id}/cancel`. Set `MUSKY_AGENT_API_TOKEN` to require a Bearer token. The server refuses non-loopback binding without a token. Keep this development API private; authentication alone is not sufficient for public exposure.\n\n## Use from Python
 
 ```python
 from musky_runtime import Runtime
@@ -83,4 +85,4 @@ python -m unittest discover -s tests -t . -v
 
 ## Runtime limitations
 
-This is a local single-node foundation, not yet a distributed worker service. SQLite is appropriate for development and a single process family; multi-host production deployments should move state and leases to PostgreSQL or another transactional database. The next milestones are API/authentication, worker heartbeat, retry policy, model adapters, sandbox provider, and message gateway.
+This is a local single-node foundation, not yet a distributed worker service. SQLite is appropriate for development and a single process family; multi-host production deployments should move state and leases to PostgreSQL or another transactional database. The next milestones are PostgreSQL persistence, worker heartbeat, retry policy, model adapters, sandbox provider, and message gateway.
