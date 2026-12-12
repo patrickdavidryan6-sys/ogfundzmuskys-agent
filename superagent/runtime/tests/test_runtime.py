@@ -53,6 +53,14 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(ApprovalError):
             self.runtime.approve_and_execute(approval["id"], "owner", handlers)
 
+    def test_pending_approval_pauses_task_claims(self):
+        approval = self.runtime.request_tool_approval(self.run["id"], "publish", {"target": "preview"})
+        self.assertIsNone(self.runtime.claim_next_task(self.run["id"], "worker"))
+        self.runtime.approve_and_execute(
+            approval["id"], "owner", {"publish": lambda args: {"ok": True}}
+        )
+        self.assertIsNotNone(self.runtime.claim_next_task(self.run["id"], "worker"))
+
     def test_unknown_tool_cannot_execute(self):
         approval = self.runtime.request_tool_approval(self.run["id"], "shell", {"cmd": "rm -rf /"})
         with self.assertRaises(ApprovalError):
