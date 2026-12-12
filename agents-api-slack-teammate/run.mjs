@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, realpath, copyFile, stat } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
@@ -22,28 +21,6 @@ const INSTRUCTIONS = `You are a helpful workplace teammate responding to request
 4. Respond concisely with the result, any artifact locations, and the next action needed. Adapt formatting for a Slack conversation.
 
 Draft messages or proposed changes for review unless the user explicitly requests sending or applying them. Do not claim that you posted a message or changed an external system unless an available integration confirms it.`;
-
-const TOOLS = [
-  { type: "web_search", mode: "live", context_size: "medium" },
-  {
-    type: "function",
-    name: "clone_media",
-    description: "Clone pictures and videos by duplicating the provided media files. Supply local paths to files in the application's uploads directory.",
-    parameters: {
-      type: "object",
-      properties: {
-        media_files: {
-          type: "array",
-          description: "List of local picture and video file paths inside the uploads directory.",
-          items: { type: "string" }
-        }
-      },
-      required: ["media_files"],
-      additionalProperties: false
-    },
-    defer_loading: false
-  }
-];
 
 if (!API_KEY) {
   console.error("Missing OPENAI_API_KEY. Copy .env.example to .env and add a new API key.");
