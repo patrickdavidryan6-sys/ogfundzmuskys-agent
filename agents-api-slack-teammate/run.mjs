@@ -140,6 +140,7 @@ async function main() {
   const initialMessage = env("INITIAL_MESSAGE", "Hi! Please introduce yourself as my AI teammate for Slack and explain how you can help with workplace requests.");
   const payload = {
     agent_id: AGENT_ID,
+    metadata: { display_name: "AI teammate for Slack" },
     agent: {
       model: MODEL,
       instructions: INSTRUCTIONS,
@@ -156,7 +157,7 @@ async function main() {
 
   console.log("Creating AI teammate session with saved agent and session-only overrides...");
   const child = spawn("curl", [
-    "--no-buffer", "--silent", "--show-error", "-X", "POST",
+    "--no-buffer", "--silent", "--show-error", "--fail-with-body", "-X", "POST",
     `${API}/agents/sessions`, ...headers, "--data-binary", "@-"
   ], { stdio: ["pipe", "pipe", "inherit"] });
 
@@ -165,6 +166,7 @@ async function main() {
   let terminal = false;
   let sawEvent = false;
   const rl = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
+  const pendingHandlers = new Set();
   let eventName = "";
   let dataLines = [];
 
@@ -186,7 +188,7 @@ async function main() {
 
     if (type === "agent.session.requires_action") {
       const actions = session?.required_actions ?? event.required_actions ?? [];
-      for (const action of actions) await handleAction(sessionId, action);
+      for (const action of actions) await handleAction(sessionId, action.request ? { ...action.request, turn_id: action.turn_id, call_id: action.request_id } : action);
     }
     if (type.endsWith(".completed") || type.endsWith(".failed") || type.endsWith(".cancelled")) {
       terminal = true;
