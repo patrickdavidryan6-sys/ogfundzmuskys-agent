@@ -1,152 +1,181 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 
 type Run = {
   id: string;
   title: string;
   status: string;
   created_at: number;
-  updated_at: number;
-  tasks?: Array<{ id: string; description: string; status: string; output?: unknown }>;
+  tasks?: Array<{ id: string; description: string; status: string }>;
 };
-type EventRecord = { id: number; event_type: string; created_at: number; payload: Record<string, unknown> };
+type Message = { id: string; role: "user" | "system"; text: string; runId?: string };
 
-const statusLabel = (value: string) => value.replaceAll("_", " ");
-const dateLabel = (value: number) => new Date(value * 1000).toLocaleString();
+const statusText = (s: string) => s.replaceAll("_", " ");
 
 export default function Home() {
   const [runs, setRuns] = useState<Run[]>([]);
-  const [selected, setSelected] = useState<string>("");
-  const [events, setEvents] = useState<EventRecord[]>([]);
-  const [title, setTitle] = useState("");
-  const [steps, setSteps] = useState("Research the request\nPrepare an implementation plan\nReview the result");
-  const [loading, setLoading] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [prompt, setPrompt] = useState("");
+  const [selected, setSelected] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState("");
   const [online, setOnline] = useState(false);
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [listening, setListening] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const response = await fetch("/api/runs", { cache: "no-store" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Runtime unavailable");
-      setRuns(data.runs ?? []);
+      if (!response.ok) throw new Error(data.error || "Runtime unavailable");
+      setRuns(data.runs || []);
       setOnline(true);
-      setError("");
-      if (selected && !(data.runs ?? []).some((run: Run) => run.id === selected)) setSelected("");
-    } catch (err) {
+    } catch {
       setOnline(false);
-      setError(err instanceof Error ? err.message : "Unable to connect to runtime");
     }
-  }, [selected]);
-
-  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 5000); return () => window.clearInterval(timer); }, [refresh]);
+  }, []);
 
   useEffect(() => {
-    if (!selected) { setEvents([]); return; }
-    let active = true;
-    const load = async () => {
-      try {
-        const [runResponse, eventResponse] = await Promise.all([
-          fetch(`/api/runs/${selected}`, { cache: "no-store" }),
-          fetch(`/api/runs/${selected}/events`, { cache: "no-store" })
-        ]);
-        if (!runResponse.ok || !eventResponse.ok) throw new Error("Could not load run details");
-        const runData = await runResponse.json();
-        const eventData = await eventResponse.json();
-        if (active) {
-          setRuns(current => current.map(run => run.id === selected ? runData.run : run));
-          setEvents(eventData.events ?? []);
-        }
-      } catch (err) { if (active) setError(err instanceof Error ? err.message : "Run details unavailable"); }
-    };
-    void load();
-    const timer = window.setInterval(() => void load(), 3000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [selected]);
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 5000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
 
-  const activeRun = useMemo(() => runs.find(run => run.id === selected), [runs, selected]);
-  const counts = useMemo(() => ({
-    total: runs.length,
-    active: runs.filter(run => ["queued", "running", "awaiting_approval"].includes(run.status)).length,
-    completed: runs.filter(run => run.status === "completed").length
-  }), [runs]);
-
-  async function createRun(event: FormEvent) {
-    event.preventDefault();
-    const cleanSteps = steps.split("\n").map(item => item.trim()).filter(Boolean);
-    if (!title.trim() || cleanSteps.length === 0) return;
-    setLoading(true); setError("");
+  async function sendMessage(event?: FormEvent, suggested?: string) {
+    event?.preventDefault();
+    const text = (suggested ?? prompt).trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setError("");
+    setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text }]);
+    setPrompt("");
     try {
       const response = await fetch("/api/runs", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title: title.trim(), steps: cleanSteps })
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: text.slice(0, 240),
+          steps: ["Review the request and prepare an execution plan", "Await operator direction for the next action"]
+        })
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not create task");
-      setTitle("");
+      if (!response.ok) throw new Error(data.error || "Could not create a task");
+      const run: Run = data.run;
+      setSelected(run.id);
+      setMessages(current => [...current, {
+        id: crypto.randomUUID(),
+        role: "system",
+        text: "Your request has been saved as a MUSKY AI task. The runtime is waiting for an operator or worker to continue execution.",
+        runId: run.id
+      }]);
+      setAttachment(null);
       await refresh();
-      setSelected(data.run.id);
-    } catch (err) { setError(err instanceof Error ? err.message : "Task creation failed"); }
-    finally { setLoading(false); }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reach MUSKY AI runtime");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function cancelRun() {
-    if (!selected || !window.confirm("Cancel this run and its queued tasks?")) return;
-    const response = await fetch(`/api/runs/${selected}/cancel`, { method: "POST" });
-    if (!response.ok) { setError("Could not cancel this run"); return; }
-    await refresh();
+  async function openRun(run: Run) {
+    setSelected(run.id);
+    setSidebarOpen(false);
+    try {
+      const response = await fetch(`/api/runs/${run.id}`, { cache: "no-store" });
+      const data = await response.json();
+      const current: Run = data.run;
+      setMessages([
+        { id: crypto.randomUUID(), role: "user", text: current.title },
+        { id: crypto.randomUUID(), role: "system", text: `Task status: ${statusText(current.status)}. This task is stored in your local MUSKY AI runtime.`, runId: current.id }
+      ]);
+    } catch {
+      setError("Could not load this conversation.");
+    }
   }
+
+  function startVoice() {
+    const w = window as Window & { webkitSpeechRecognition?: new () => any; SpeechRecognition?: new () => any };
+    const Recognition = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Recognition) {
+      setError("Voice input is not supported by this browser. You can still type your request.");
+      return;
+    }
+    const recognition = new Recognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.interimResults = true;
+    recognition.onresult = (event: any) => {
+      let transcript = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+      setPrompt(transcript);
+    };
+    recognition.onend = () => setListening(false);
+    recognition.onerror = () => { setListening(false); setError("Voice input could not start."); };
+    setListening(true);
+    recognition.start();
+  }
+
+  const activeRun = runs.find(run => run.id === selected);
 
   return (
-    <main className="shell">
-      <aside className="sidebar">
-        <div className="brand"><span className="brand-mark">M</span><div><strong>MUSKY AI</strong><small>SUPERAGENT WORKSPACE</small></div></div>
-        <div className="nav-caption">WORKSPACE</div>
-        <a className="nav-item active" href="#overview"><span>◈</span> Overview</a>
-        <a className="nav-item" href="#new-run"><span>＋</span> New task</a>
-        <a className="nav-item" href="#runs"><span>▤</span> Task history</a>
-        <div className="sidebar-bottom"><div className="manual-card"><span className="pulse-dot" /> MANUAL CONTROL <p>Every external action stays behind an explicit approval gate.</p></div><div className="profile"><div className="avatar">OG</div><div><strong>Operator</strong><small>Local workspace</small></div></div></div>
-      </aside>
+    <main className="chat-shell">
+      <header className="chat-topbar">
+        <button className="round-icon back-button" aria-label="Toggle conversation history" onClick={() => setSidebarOpen(v => !v)}>‹</button>
+        <button className="identity-pill" onClick={() => { setMessages([]); setSelected(""); }}>
+          <span className="brand-avatar"><span className="cat-face">●</span></span>
+          <span>MUSKY AI <b>✦</b></span>
+          <span className="identity-chevron">›</span>
+        </button>
+        <button className="round-icon more-button" aria-label="Show task information" onClick={() => setSidebarOpen(v => !v)}>•••</button>
+      </header>
 
-      <section className="main">
-        <header className="topbar"><div className="crumb">Workspace <span>/</span> Overview</div><div className="top-status"><span className={online ? "status-dot online" : "status-dot"} />{online ? "Runtime connected" : "Runtime offline"}<span className="version">v0.1.0</span></div></header>
-        <div className="content" id="overview">
-          <div className="hero"><div><div className="eyebrow">YOUR CONTROL CENTER</div><h1>Build something<br/><em>extraordinary.</em></h1><p>Plan work, track agent execution, and keep every important action under your control.</p></div><div className="hero-orb"><div className="orb-core">M</div><span className="orb-ring ring-one"/><span className="orb-ring ring-two"/></div></div>
+      {sidebarOpen && <aside className="history-drawer">
+        <div className="drawer-head"><strong>Recent conversations</strong><button onClick={() => setSidebarOpen(false)}>×</button></div>
+        <button className="new-chat" onClick={() => { setMessages([]); setSelected(""); setSidebarOpen(false); }}>＋ New chat</button>
+        {runs.length === 0 ? <p className="drawer-empty">Your conversations will appear here.</p> : runs.map(run =>
+          <button className={`history-item ${selected === run.id ? "current" : ""}`} key={run.id} onClick={() => void openRun(run)}>
+            <span>{run.title}</span><small>{statusText(run.status)}</small>
+          </button>
+        )}
+        <div className="drawer-status"><i className={online ? "connected" : ""}/>{online ? "Runtime connected" : "Runtime offline"}</div>
+      </aside>}
 
-          {error && <div className="alert" role="alert">{error}</div>}
-          <div className="metrics">
-            <div className="metric"><span>ALL RUNS</span><strong>{counts.total.toString().padStart(2, "0")}</strong><small>Saved in local runtime</small></div>
-            <div className="metric"><span>IN PROGRESS</span><strong>{counts.active.toString().padStart(2, "0")}</strong><small>Queued or awaiting action</small></div>
-            <div className="metric"><span>COMPLETED</span><strong>{counts.completed.toString().padStart(2, "0")}</strong><small>Finished runs</small></div>
+      <section className={`chat-content ${messages.length ? "has-messages" : ""}`}>
+        {messages.length === 0 ? <div className="welcome">
+          <div className="welcome-avatar"><span className="cat-face large">●</span></div>
+          <h1>MUSKY AI <b>✦</b></h1>
+          <p>Your ideas. Your intelligence. Your creative workspace.</p>
+          <div className="suggestions">
+            <button onClick={() => void sendMessage(undefined, "Help me research and plan a new project.")}>⌕ <span>Research a project</span></button>
+            <button onClick={() => void sendMessage(undefined, "Help me build a web application.")}>⌘ <span>Build an application</span></button>
+            <button onClick={() => void sendMessage(undefined, "Help me plan a creative image and video workflow.")}>✧ <span>Create something</span></button>
           </div>
-
-          <div className="workspace-grid">
-            <section className="panel create-panel" id="new-run">
-              <div className="panel-heading"><div><div className="eyebrow">START A WORKFLOW</div><h2>Create a task</h2></div><span className="panel-icon">✳</span></div>
-              <form onSubmit={createRun}>
-                <label htmlFor="task-title">What should MUSKY AI work on?</label>
-                <input id="task-title" value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Research and plan my new product" maxLength={240} required/>
-                <label htmlFor="task-steps">Task steps <small>One step per line</small></label>
-                <textarea id="task-steps" value={steps} onChange={event => setSteps(event.target.value)} rows={5} required/>
-                <button className="primary-button" disabled={loading || !online}>{loading ? "Creating..." : "Create workflow"} <span>↗</span></button>
-                {!online && <p className="hint">Start the local runtime API to create tasks.</p>}
-              </form>
-            </section>
-
-            <section className="panel runs-panel" id="runs">
-              <div className="panel-heading"><div><div className="eyebrow">RECENT ACTIVITY</div><h2>Your workflows</h2></div><button className="text-button" onClick={() => void refresh()}>Refresh ↻</button></div>
-              {runs.length === 0 ? <div className="empty"><div className="empty-icon">◌</div><strong>No workflows yet</strong><p>Create your first task to begin building with MUSKY AI.</p></div> : <div className="run-list">{runs.map(run => <button key={run.id} className={`run-row ${selected === run.id ? "selected" : ""}`} onClick={() => setSelected(run.id)}><span className="run-symbol">◈</span><span className="run-info"><strong>{run.title}</strong><small>{dateLabel(run.created_at)}</small></span><span className={`run-status ${run.status}`}>{statusLabel(run.status)}</span><span className="chevron">›</span></button>)}</div>}
-            </section>
-          </div>
-
-          <section className="panel detail-panel">
-            <div className="panel-heading"><div><div className="eyebrow">EXECUTION INSPECTOR</div><h2>{activeRun ? activeRun.title : "Select a workflow"}</h2></div>{activeRun && !["completed", "cancelled"].includes(activeRun.status) && <button className="danger-button" onClick={() => void cancelRun()}>Cancel run</button>}</div>
-            {activeRun ? <><div className="detail-meta"><span className={`run-status ${activeRun.status}`}>{statusLabel(activeRun.status)}</span><span>Run ID <code>{activeRun.id}</code></span></div><div className="task-steps">{(activeRun.tasks ?? []).map((task, index) => <div className="step-row" key={task.id}><span className={`step-number ${task.status}`}>{task.status === "completed" ? "✓" : index + 1}</span><span>{task.description}</span><small>{statusLabel(task.status)}</small></div>)}</div><div className="event-heading">EVENT LOG</div>{events.length ? <div className="event-list">{events.slice().reverse().map(item => <div className="event-row" key={item.id}><span>{item.event_type}</span><time>{dateLabel(item.created_at)}</time></div>)}</div> : <p className="hint">No events recorded yet.</p>}</> : <div className="empty compact"><p>Choose a workflow above to inspect its tasks and event history.</p></div>}
-          </section>
-          <footer> MUSKY AI <span>·</span> MANUAL AUTONOMY <span>·</span> LOCAL-FIRST RUNTIME</footer>
-        </div>
+        </div> : <div className="conversation">
+          {messages.map(message => <div className={`message ${message.role}`} key={message.id}>
+            {message.role === "system" && <div className="message-avatar"><span className="cat-face">●</span></div>}
+            <div className="message-body">
+              <div className="message-label">{message.role === "user" ? "You" : "MUSKY AI"}</div>
+              <p>{message.text}</p>
+              {message.runId && <div className="task-reference">◈ Task created <code>{message.runId.slice(0, 8)}</code></div>}
+            </div>
+          </div>)}
+          {busy && <div className="typing"><span/><span/><span/> MUSKY AI is preparing your task</div>}
+        </div>}
       </section>
+
+      <footer className="composer-area">
+        {error && <div className="chat-error" role="alert">{error}<button onClick={() => setError("")}>×</button></div>}
+        {activeRun && <div className="active-task"><span>◈</span> {activeRun.title} <small>{statusText(activeRun.status)}</small></div>}
+        {attachment && <div className="attachment-chip">▧ {attachment.name} <button onClick={() => setAttachment(null)}>×</button><small>Selected locally · not uploaded</small></div>}
+        <form className="composer" onSubmit={sendMessage}>
+          <label className="attach-button" aria-label="Attach a file">＋<input type="file" accept="image/*,video/*,.pdf,.txt,.doc,.docx" onChange={e => setAttachment(e.target.files?.[0] || null)}/></label>
+          <textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }} placeholder="Ask Anything" rows={1} aria-label="Message MUSKY AI"/>
+          <button type="button" className={`mic-button ${listening ? "listening" : ""}`} aria-label="Use voice input" onClick={startVoice}>♩</button>
+          <button type="submit" className="send-button" disabled={!prompt.trim() || busy} aria-label="Send message">{busy ? <span className="send-spinner"/> : <span className="send-bars">▮▮▮</span>}</button>
+        </form>
+        <p className="composer-note">MUSKY AI can make mistakes. Review important actions before approving them.</p>
+      </footer>
     </main>
   );
 }
