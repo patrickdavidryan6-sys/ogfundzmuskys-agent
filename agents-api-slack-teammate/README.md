@@ -50,7 +50,7 @@ The app uses the Agents API session endpoint and streams the initial turn over S
 - Saved agent: `agent_6b1d30eab4f48191b73407bea406bcb5`
 - Project: `proj_p0KXHFq5ZgWDCnGxU8IO5u0k`
 - Display name: AI teammate for Slack (the saved definition remains the source of truth for other settings)
-- Session overrides: `gpt-6.3-astra`, supplied workplace instructions, medium reasoning, auto reasoning summary, text output, medium verbosity.
+- Session overrides: `gpt-6.3-astra`, supplied workplace instructions, medium reasoning, auto reasoning summary, text output, medium verbosity. The API treats the supplied `instructions` as additional session instructions appended to the saved agent's base instructions; it does not erase the saved base instructions.
 - Environment: `none`. This is suitable because this agent uses web search and an app-hosted function tool, and does not need shell execution or workspace files in an agent sandbox. The app itself is the function executor.
 - Saved tools and multi-agent settings are intentionally not sent in the override object. The API copies them from the saved agent.
 
