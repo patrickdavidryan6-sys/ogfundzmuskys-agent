@@ -6,11 +6,13 @@ MUSKY AI combines a local-first SuperAgent runtime with a responsive Next.js wor
 
 - Python 3.11+ runtime with SQLite persistence, ordered task execution, worker lease recovery, events, cancellation, and manual approval gates.
 - Local HTTP API bound to loopback at `127.0.0.1:8765`.
-- Next.js dashboard for creating workflows, viewing task progress and event history, and cancelling runs.
+- ChatGPT-style Next.js conversation interface powered by the OpenAI Responses API.
+- HeyGen Video text-to-video integration with asynchronous status polling and inline playback.
+- Local task history, runtime API, and responsive Electron desktop shell.
 - Electron desktop shell that opens the same workspace at `127.0.0.1:3000`.
 - Optional bearer authentication for the local runtime API.
 
-The runtime currently creates and tracks task plans. It does not yet call an LLM, dispatch specialist agents, execute arbitrary shell commands, or provide a production sandbox.
+The OpenAI chat route calls the Responses API. HeyGen video generation uses the HeyGen Video API (`heygen-video-1`, text-to-video). Both credentials stay server-side. The first HeyGen integration does not yet cover avatar-presenter videos, image uploads, or a production sandbox. The runtime still does not dispatch specialist agents or execute arbitrary shell commands.
 
 ## Requirements
 
@@ -50,6 +52,18 @@ npm run desktop
 
 The Electron shell loads the same local web workspace. Keep the runtime API and Next.js server running while using the desktop shell.
 
+## Configure AI providers
+
+Create `apps/web/.env.local` from `apps/web/.env.example` and add credentials on the server only:
+
+```dotenv
+OPENAI_API_KEY=your_openai_api_key
+OPENAI_MODEL=gpt-6.2-astra
+HEYGEN_API_KEY=your_heygen_api_key
+```
+
+Get an OpenAI API key from [OpenAI API keys](https://platform.openai.com/api-keys) and a HeyGen API key from [HeyGen developer settings](https://app.heygen.com/settings/api). Never commit `.env.local`, send keys in chat, or expose them through `NEXT_PUBLIC_*` variables. API usage may incur charges. Chat uses OpenAI Responses; HeyGen video generation starts only when you switch to **Video · HeyGen** and submit a prompt. The first video mode creates 5–15 second text-to-video clips at 768p. It does not automatically choose or impersonate an avatar.
+
 ## Secure the local API (optional)
 
 Set the same token in both the runtime terminal and the Next.js terminal before starting each process:
@@ -88,8 +102,9 @@ For a hosted multi-user deployment, replace the loopback runtime connection with
 ## Next milestones
 
 1. Durable PostgreSQL adapter and authenticated user sessions.
-2. OpenAI model adapter with structured planning and budgets.
-3. Human approval inbox for specific tool actions.
-4. Isolated sandbox provider and specialist worker dispatch.
-5. Artifact storage, scoped memory, skills, and message gateway.
-6. Desktop packaging and signed Windows installer.
+2. Extend OpenAI chat into structured planning and tool-routing with explicit approval records.
+3. HeyGen avatar-presenter mode, user-selected avatars/voices, image-to-video uploads, and webhook callbacks.
+4. Human approval inbox for specific tool actions.
+5. Isolated sandbox provider and specialist worker dispatch.
+6. Artifact storage, scoped memory, skills, and message gateway.
+7. Desktop packaging and signed Windows installer.
