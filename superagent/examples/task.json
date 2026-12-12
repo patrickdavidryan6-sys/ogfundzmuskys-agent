@@ -1,0 +1,18 @@
+{
+  "id": "task_demo_001",
+  "principalId": "local-developer",
+  "projectId": "musky-ai",
+  "goal": "Research a feature, implement it, and verify the result",
+  "acceptanceCriteria": [
+    "Research findings include source links",
+    "Code changes run in an isolated sandbox",
+    "Automated tests pass",
+    "Any production or external side effect waits for approval"
+  ],
+  "risk": "medium",
+  "createdAt": "2026-12-12T00:00:00.000Z",
+  "status": "queued",
+  "steps": [],
+  "revision": 0,
+  "updatedAt": "2026-12-12T00:00:00.000Z"
+}
