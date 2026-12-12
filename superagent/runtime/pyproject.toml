@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "musky-superagent-runtime"
+version = "0.1.0"
+description = "Durable, approval-gated task runtime for MUSKY AI"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+musky-agent = "musky_runtime.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["musky_runtime*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
