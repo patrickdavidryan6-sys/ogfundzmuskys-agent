@@ -175,7 +175,8 @@ class Runtime:
             run = db.execute("SELECT status FROM runs WHERE id=?", (run_id,)).fetchone()
             if not run:
                 raise KeyError(f"run not found: {run_id}")
-            if run["status"] in {"completed", "cancelled", "failed"}:
+            # Manual-autonomy mode pauses all scheduling while any action awaits a human.
+            if run["status"] in {"completed", "cancelled", "failed", "awaiting_approval"}:
                 db.execute("COMMIT")
                 return None
             # Expired leases are recoverable after worker/process interruption.
