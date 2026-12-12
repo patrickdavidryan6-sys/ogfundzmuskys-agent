@@ -13,6 +13,7 @@ dependencies = []
 
 [project.scripts]
 musky-agent = "musky_runtime.cli:main"
+musky-agent-api = "musky_runtime.server:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
