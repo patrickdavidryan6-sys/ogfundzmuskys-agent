@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 
 const RUNTIME_URL = process.env.MUSKY_RUNTIME_URL ?? "http://127.0.0.1:8765";
-const authHeaders = process.env.MUSKY_AGENT_API_TOKEN ? { Authorization: `Bearer ${process.env.MUSKY_AGENT_API_TOKEN}` } : {};
+const authHeaders = new Headers();
+if (process.env.MUSKY_AGENT_API_TOKEN) authHeaders.set("authorization", `Bearer ${process.env.MUSKY_AGENT_API_TOKEN}`);
 
 export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -11,7 +12,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   try {
     const response = await fetch(`${RUNTIME_URL}/api/runs/${id}/cancel`, {
       method: "POST",
-      headers: { "content-type": "application/json", ...authHeaders },
+      headers: new Headers({ "content-type": "application/json", ...Object.fromEntries(authHeaders.entries()) }),
       body: "{}",
       cache: "no-store"
     });
