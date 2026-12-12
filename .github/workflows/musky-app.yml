@@ -6,7 +6,9 @@ on:
       - "apps/**"
       - "superagent/runtime/**"
       - "package.json"
+      - "agents-api-slack-teammate/**"
       - ".github/workflows/musky-app.yml"
+      - "agents-api-slack-teammate/**"
   pull_request:
     paths:
       - "apps/**"
@@ -37,3 +39,14 @@ jobs:
         run: npm install
       - name: Build Next.js app
         run: npm run build
+
+  agents-api-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate curl-based Agents API client
+        working-directory: agents-api-slack-teammate
+        run: node --check run.mjs
