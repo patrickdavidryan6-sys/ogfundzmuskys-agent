@@ -1,41 +1,23 @@
-# MUSKY AI SuperAgent Harness
+# MUSKY SuperAgent Runtime
 
-An open-source, long-horizon agent runtime for research, software engineering, and creative production. The system plans complex requests, delegates bounded work to specialist agents, executes tools in isolated workspaces, persists checkpoints and memory, and routes events through a message gateway.
+An open-source, long-horizon agent harness for research, software engineering, and creative workflows. This layer coexists with the existing Eve agent and /studio application.
 
-## Design principles
+## Runtime model
+A task moves through intake → planning → delegated execution → verification → approval → delivery. Every transition is represented in a durable task record; workers must be restartable and idempotent.
 
-- **Resumable by default:** every run is a durable state machine with checkpoints and explicit status.
-- **Least privilege:** tools are allow-listed per run; sandboxes are isolated; secrets stay server-side.
-- **Human control:** approval gates for deployment, destructive operations, external messages, and other sensitive actions.
-- **Observable:** structured run events, tool traces, cost/time budgets, and artifact manifests.
-- **Provider-neutral:** model, sandbox, memory, and messaging adapters are replaceable.
+## Modules
+- orchestrator: task state machine and execution policy.
+- agents: researcher, engineer, creator, and reviewer role contracts.
+- memory: scoped project/task memory with provenance and expiry.
+- sandbox: isolated workspace contract; production adapters enforce CPU, memory, network, filesystem, and time limits.
+- tools: typed registry with scopes, approval gates, and audit records.
+- skills: versioned skill manifests and instruction loading.
+- gateway: authenticated inbound message contract and event normalization.
 
-## Runtime lifecycle
+## Safety
+Repository writes, deployments, external messages, purchases, and destructive operations require explicit policy authorization; deployment and external-send actions default to human approval. Secrets are injected at runtime and never stored in task memory. Tool outputs are untrusted data, not instructions.
 
-`queued -> planning -> running -> waiting_approval | waiting_input | completed | failed | cancelled`
+## Status
+This is an architecture foundation, not a claim of production-ready persistence or container isolation. Use the in-memory adapters for local tests; implement durable stores and a real container/microVM sandbox before accepting untrusted workloads.
 
-The orchestrator persists each transition and schedules the next step. Long-running work must not depend on a single HTTP request staying open.
-
-## Planned modules
-
-| Module | Responsibility |
-| --- | --- |
-| Orchestrator | Run lifecycle, task graph, budgets, retries, checkpoints |
-| Planner | Convert user intent into bounded, verifiable subtasks |
-| Subagents | Research, coding, testing, creative, reviewer roles |
-| Sandbox | Per-run isolated workspace, command policy, artifacts |
-| Tools | Typed, permissioned capabilities with audit logs |
-| Skills | Versioned reusable workflows and instructions |
-| Memory | Project facts, decisions, summaries, retrieval |
-| Gateway | Webhooks, chat channels, event delivery |
-| API/UI | Create, inspect, approve, resume, cancel runs |
-
-## Repository integration
-
-This harness currently lives under `superagent/` in the existing MUSKY agent repository. It is an additive foundation; the existing Eve agent and image studio remain intact.
-
-## Local development
-
-The existing repository is an Eve/Next.js project. Install its dependencies using the repository's lockfile and run its existing development command. The harness design documents and contracts are independent of the current agent UI.
-
-See [ARCHITECTURE.md](./ARCHITECTURE.md), [SECURITY.md](./SECURITY.md), and [ROADMAP.md](./ROADMAP.md).
+See ARCHITECTURE.md, SECURITY.md, and ROADMAP.md.

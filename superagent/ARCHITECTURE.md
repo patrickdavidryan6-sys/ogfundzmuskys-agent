@@ -1,73 +1,33 @@
 # Architecture
 
-## High-level topology
+## Components
 
-```text
-Client / Message Gateway
-        |
-        v
-API: create / inspect / approve / resume / cancel
-        |
-        v
-Durable Orchestrator ---- Event Store / Job Queue
-        |                         |
-        +---- Planner             +---- Workers
-        |       |                       |
-        |       +-- Task DAG            +-- Research agent
-        |       +-- Budgets             +-- Coding agent
-        |       +-- Approval gates      +-- Creative agent
-        |                               +-- Review/test agent
-        |
-        +---- Tool Registry ---- Policy Engine ---- Audit Log
-        |
-        +---- Memory Service
-        |
-        +---- Sandbox Provider ---- Artifact Store
-```
+Message Gateway → Task API → Durable Task Store → Orchestrator → Specialist Workers → Tool Registry → Isolated Sandbox → Verifier → Approval & Delivery.
 
-## Core entities
+Memory service stores curated reusable facts with provenance, scope, sensitivity, and expiry. It is not a raw transcript dump.
 
-- **Run:** durable execution envelope: owner, intent, status, policy, budgets, timestamps, current checkpoint.
-- **Task:** node in a dependency graph, assigned role, inputs, outputs, retry policy and status.
-- **Checkpoint:** serialized, versioned continuation state written after meaningful transitions.
-- **Event:** append-only record of lifecycle, agent, tool, approval, and artifact events.
-- **Tool:** typed capability with schema, permission requirements, timeout, and audit metadata.
-- **Skill:** versioned workflow package with trigger description, instructions, allowed tools, and tests.
-- **Memory:** scoped item (user, project, run) with provenance, confidence, freshness, and retention policy.
-- **Artifact:** output file with checksum, media type, size, and sandbox origin.
+## Long-horizon execution
+1. Normalize each request into a task with stable ID, owner, scope, budget, and acceptance criteria.
+2. Planner creates a dependency graph with bounded steps and checkpoints.
+3. Orchestrator leases ready steps to specialist workers. Each step has an idempotency key and retry policy.
+4. Workers access tools through scoped capabilities, not ambient credentials.
+5. Sandbox snapshots and artifacts are attached to the task; workers resume from checkpoints.
+6. Verifier checks outputs against acceptance criteria and runs required tests.
+7. Approval policy blocks high-impact side effects pending user approval.
+8. Delivery returns results, evidence, artifact references, and outstanding risks.
 
-## Execution model
+## Task states
+queued → planning → running ↔ waiting_approval → verifying → completed. Terminal alternatives: failed and cancelled. Validate transitions centrally and persist every state change.
 
-1. Validate request, user scope, policy, and resource budgets.
-2. Planner produces a dependency graph of small, verifiable tasks.
-3. Policy engine classifies side effects and requires approval where necessary.
-4. Scheduler runs ready tasks with bounded concurrency in isolated sandboxes.
-5. Workers emit events and produce structured outputs; failed tasks use bounded retries.
-6. Reviewer verifies outputs against acceptance criteria.
-7. Orchestrator persists checkpoint and either schedules more work, waits for approval/input, or finalizes.
-8. Memory curator proposes durable facts/decisions; user/project scopes are kept separate.
+## Worker roles
+- Researcher: source discovery, evidence extraction, claim/source mapping.
+- Engineer: inspect, plan, modify, and test code inside a sandbox.
+- Creator: generate and transform media through provider adapters.
+- Reviewer: independently checks correctness, safety, tests, and acceptance criteria.
+- Orchestrator: decomposes work, schedules agents, enforces budgets and approvals.
 
-## Long-horizon reliability
+## Storage boundaries
+Task store owns lifecycle and event log. Memory store owns curated reusable facts. Artifact store owns immutable outputs and sandbox snapshots. Secrets belong in a dedicated secret manager and are referenced by name only.
 
-- Persist state before acknowledging a state-changing API request.
-- Use idempotency keys for run creation, tool calls, and gateway deliveries.
-- Use lease-based worker claims and heartbeat/timeout recovery.
-- Never rely on process memory as the source of truth.
-- Store continuation state with schema version and migration path.
-- Apply per-run wall-clock, token, tool-call, concurrency, and spend budgets.
-- Support pause, cancel, resume, and replay from the latest valid checkpoint.
-- Use a transactional outbox for events that must be delivered externally.
-
-## Agent contract
-
-Every agent receives a narrow task, scoped memory, declared tools, deadlines, and acceptance criteria. It returns a structured result: `status`, `summary`, `artifacts`, `facts_to_remember`, and `handoff`. Agents cannot silently grant themselves additional tools or permissions.
-
-## Suggested implementation stack
-
-- UI/API: existing Next.js + TypeScript application.
-- Orchestration: durable queue + PostgreSQL state, with workers separated from web requests.
-- Model integration: adapter interface; use the project's configured provider rather than hard-coding a model.
-- Memory: PostgreSQL metadata + vector retrieval adapter; summaries remain source-linked.
-- Sandboxes: provider interface with ephemeral per-task environments and resource limits.
-- Events: database outbox + WebSocket/SSE for live UI updates.
-- Gateway: signed webhooks and channel adapters.
+## Message gateway
+Adapters verify signatures/authentication before normalizing inbound events. Deduplicate by provider event ID, map sender to an authorized principal, apply rate limits, and enqueue tasks. Outbound replies are separate from tool execution and have their own approval policy.

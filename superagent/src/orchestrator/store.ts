@@ -7,7 +7,7 @@ export interface TaskStore {
   appendEvent(event: TaskEvent): Promise<void>;
 }
 
-/** In-memory adapter for unit tests and local prototyping. Not durable or multi-process safe. */
+/** In-memory adapter for tests and local prototyping; not durable or multi-process safe. */
 export class InMemoryTaskStore implements TaskStore {
   private readonly tasks = new Map<string, TaskRecord>();
   private readonly events = new Map<string, TaskEvent[]>();

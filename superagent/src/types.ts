@@ -1,7 +1,4 @@
-export type TaskStatus =
-  | "queued" | "planning" | "running" | "waiting_approval"
-  | "verifying" | "completed" | "failed" | "cancelled";
-
+export type TaskStatus = "queued" | "planning" | "running" | "waiting_approval" | "verifying" | "completed" | "failed" | "cancelled";
 export type AgentRole = "orchestrator" | "researcher" | "engineer" | "creator" | "reviewer";
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 export type ApprovalStatus = "not_required" | "pending" | "approved" | "rejected";
@@ -15,7 +12,6 @@ export interface TaskRequest {
   risk: RiskLevel;
   createdAt: string;
 }
-
 export interface TaskStep {
   id: string;
   taskId: string;
@@ -31,7 +27,6 @@ export interface TaskStep {
   sandboxId?: string;
   artifactIds: string[];
 }
-
 export interface TaskRecord extends TaskRequest {
   status: TaskStatus;
   steps: TaskStep[];
@@ -40,7 +35,6 @@ export interface TaskRecord extends TaskRequest {
   result?: string;
   failureReason?: string;
 }
-
 export interface TaskEvent {
   id: string;
   taskId: string;
@@ -50,7 +44,6 @@ export interface TaskEvent {
   actor: string;
   data: Record<string, unknown>;
 }
-
 export interface MemoryRecord {
   id: string;
   scope: "task" | "project" | "principal";
@@ -61,7 +54,6 @@ export interface MemoryRecord {
   createdAt: string;
   expiresAt?: string;
 }
-
 export interface ToolCapability {
   name: string;
   description: string;

@@ -12,7 +12,7 @@ export class InMemoryMemoryStore implements MemoryStore {
 
   async put(record: MemoryRecord): Promise<void> {
     if (record.sensitivity === "sensitive") throw new Error("Sensitive data cannot be stored in reusable memory");
-    this.records.set(record.id, record);
+    this.records.set(record.id, structuredClone(record));
   }
 
   async search(scope: MemoryRecord["scope"], scopeId: string, query: string, limit = 10): Promise<MemoryRecord[]> {

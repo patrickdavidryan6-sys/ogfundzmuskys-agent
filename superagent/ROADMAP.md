@@ -1,42 +1,28 @@
-# Implementation roadmap
+# Roadmap
 
-## Phase 0 — Foundation
-- [x] Define architecture, lifecycle, safety boundaries, and module contracts.
-- [ ] Add run/task/event persistence schema.
-- [ ] Add typed provider interfaces and configuration validation.
-- [ ] Add unit tests for state transitions and policy decisions.
+## Phase 1 — Harness foundation
+- [x] Define task lifecycle, roles, trust boundaries, and module contracts.
+- [x] Add typed task, step, event, memory, and approval models.
+- [ ] Add durable Postgres task/event/memory adapters.
+- [ ] Add Redis-backed leases, queues, and distributed rate limits.
 
-## Phase 1 — Single-agent durable runs
-- [ ] Create run API with idempotency key.
-- [ ] Implement queue, worker leases, heartbeat, retry, cancellation.
-- [ ] Persist checkpoints and recover interrupted runs.
-- [ ] Stream events to the UI.
+## Phase 2 — Execution
+- [ ] Implement orchestrator with bounded retries, budgets, cancellation, and checkpoint recovery.
+- [ ] Implement container/microVM sandbox adapter with resource/network policies.
+- [ ] Implement tool registry with schemas, scopes, idempotency, and audit logging.
+- [ ] Implement skill loader with version pinning and manifest validation.
 
-## Phase 2 — Tools and sandboxes
-- [ ] Typed tool registry and policy engine.
-- [ ] Ephemeral sandbox adapter with resource/network constraints.
-- [ ] Artifact manifest, checksum, upload/download.
-- [ ] Approval request/approve/reject workflow.
+## Phase 3 — Multi-agent workflows
+- [ ] Add researcher, engineer, creator, and reviewer workers.
+- [ ] Add parallel execution with dependency-aware scheduling.
+- [ ] Add independent verification and evidence-backed reports.
 
-## Phase 3 — Specialist agents and skills
-- [ ] Planner emits validated task DAG.
-- [ ] Research, coding, creative, and reviewer agents.
-- [ ] Skill manifest, versioning, allow-listed tools, skill tests.
-- [ ] Bounded delegation and concurrency.
+## Phase 4 — Gateway and operations
+- [ ] Add authenticated webhook and chat adapters.
+- [ ] Add user/project authorization, quotas, observability, and admin controls.
+- [ ] Add CI tests, security tests, and deployment approval workflow.
 
-## Phase 4 — Memory and gateway
-- [ ] Scoped long-term memory with provenance and expiry.
-- [ ] Retrieval, summarization, correction, and deletion.
-- [ ] Signed webhook gateway and channel adapters.
-- [ ] Delivery retries and transactional outbox.
-
-## Phase 5 — Production hardening
-- [ ] Auth, tenant isolation, quotas, rate limits.
-- [ ] Metrics, tracing, spend controls, audit exports.
-- [ ] Dependency and sandbox security review.
-- [ ] Backup/restore, retention, incident procedures.
-- [ ] Deployment pipeline with approval gate.
-
-## Definition of done
-
-A run taking longer than one worker process can survive a restart, resume from a checkpoint, respect resource budgets, use only granted tools, and produce auditable outputs. Sensitive side effects remain blocked until the user approves the exact action.
+## Phase 5 — Product integration
+- [ ] Connect harness to MUSKY AI Studio UI and artifact library.
+- [ ] Add dashboard for tasks, agent activity, approvals, memory, and artifacts.
+- [ ] Add configurable model/provider routing and usage metering.

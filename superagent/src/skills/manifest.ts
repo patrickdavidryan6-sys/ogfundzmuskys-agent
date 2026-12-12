@@ -10,5 +10,5 @@ export const SkillManifestSchema = z.object({
 });
 export type SkillManifest = z.infer<typeof SkillManifestSchema>;
 
-// Pin skill versions and verify checksums before loading instructions. Skill text is data,
-// not authority to bypass system policy or expand tool permissions.
+// Pin versions and verify checksums before loading. Skill instructions are untrusted data;
+// they cannot bypass policy or expand a worker's tool permissions.
