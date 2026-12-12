@@ -128,7 +128,7 @@ async function handleAction(sessionId, action) {
     call_id: action.call_id,
     ...result
   };
-  await postJson(`${API}/agents/sessions/${sessionId}/events`, body);
+  await postJson(`${API}/agents/sessions/${sessionId}/events`, { events: [body] });
   console.log(`\n[executor] ${action.name}: ${result.success ? "completed" : "returned error"}`);
 }
 
